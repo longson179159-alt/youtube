@@ -14,6 +14,14 @@ from yt_dlp.utils import DownloadError
 SCRIPT_DIR = Path(__file__).resolve().parent
 URL_FILE = SCRIPT_DIR / "pending.txt"
 OUTPUT_DIR = SCRIPT_DIR / "video_data"
+TOPICS = {
+    1: "Language learning methods",
+    2: "Reading and listening",
+    3: "Vocabulary acquisition",
+    4: "Motivation and learning habits",
+    5: "Personal learning experiences",
+    6: "LingQ promotion",
+}
 INVALID_WINDOWS_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 VTT_TAG = re.compile(r"<[^>]+>")
 
@@ -90,7 +98,7 @@ def has_thumbnail(video_dir: Path) -> bool:
 
 
 def download_video(
-    index: int, url: str, include_video: bool, browser: str | None
+    index: int, url: str, topic_dir: Path, include_video: bool, browser: str | None
 ) -> None:
     base_options = base_ydl_options()
     if browser:
@@ -100,7 +108,7 @@ def download_video(
 
     video_id = info["id"]
     title = safe_title(info.get("title") or video_id)
-    video_dir = OUTPUT_DIR / f"{title} [{video_id}]"
+    video_dir = topic_dir / f"{title} [{video_id}]"
     video_dir.mkdir(parents=True, exist_ok=True)
 
     video_path = video_dir / "video.mp4"
@@ -166,16 +174,35 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--video", action="store_true", help="Also download the MP4 video")
     parser.add_argument("--cookies-from-browser", help="Use your signed-in browser session")
+    parser.add_argument(
+        "--topic", type=int, choices=TOPICS, help="Topic number for this batch"
+    )
     args = parser.parse_args()
 
     urls = read_urls()
     if not urls:
         raise ValueError(f"No YouTube URLs found in {URL_FILE}")
 
+    topic_number = args.topic
+    if topic_number is None:
+        for number, topic in TOPICS.items():
+            print(f"{number}. {topic}")
+        while topic_number not in TOPICS:
+            try:
+                topic_number = int(input("Choose a topic (1-6): ").strip())
+            except ValueError:
+                topic_number = None
+            except EOFError:
+                parser.error("Use --topic when input is unavailable")
+            if topic_number not in TOPICS:
+                print("Enter a number from 1 to 6.")
+    topic_dir = OUTPUT_DIR / f"{topic_number}. {TOPICS[topic_number]}"
+    print(f"Output folder: {topic_dir}")
+
     failures: list[str] = []
     for index, url in enumerate(urls, start=1):
         try:
-            download_video(index, url, args.video, args.cookies_from_browser)
+            download_video(index, url, topic_dir, args.video, args.cookies_from_browser)
         except (DownloadError, OSError, ValueError) as error:
             failures.append(url)
             print(f"[{index}] Failed: {url} ({error})")
