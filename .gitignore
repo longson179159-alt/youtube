@@ -34,3 +34,6 @@
 *.avif
 *.svg
 *.ico
+
+# Downloaded video data
+/analize_others/steve_kaufman/video_data/
